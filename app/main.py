@@ -17,15 +17,6 @@ from app.agents.workflow import build
 from contextlib import asynccontextmanager
 
 
-BASE = Path(__file__).parent
-app = FastAPI(title='SupportIQ')
-app.mount('/static', StaticFiles(directory=BASE/'static'), name='static')
-templates = Jinja2Templates(directory=BASE/'templates')
-workflow = None
-_checkpoint_context = None
-
-
-
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     global workflow, _checkpoint_context
@@ -48,6 +39,14 @@ async def lifespan(app: FastAPI):
             _checkpoint_context.__exit__(None,None,None)
             _checkpoint_context = None
         workflow = None
+
+
+BASE = Path(__file__).parent
+app = FastAPI(title='SupportIQ', lifespan=lifespan)
+app.mount('/static', StaticFiles(directory=BASE/'static'), name='static')
+templates = Jinja2Templates(directory=BASE/'templates')
+workflow = None
+_checkpoint_context = None
 
 
 
