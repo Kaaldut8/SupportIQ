@@ -19,10 +19,22 @@ _BLOCK_PATTERNS = (
 @lru_cache(maxsize=1)
 def get_rails():
     from langchain_google_genai import ChatGoogleGenerativeAI
+    from langchain_core.runnables import RunnableLambda
     from nemoguardrails import LLMRails, RailsConfig
     cfg = RailsConfig.from_path(str(Path(__file__).resolve().parents[2] / 'rails'))
     llm = ChatGoogleGenerativeAI(model=settings.gemini_chat_model, google_api_key=settings.gemini_api_key)
-    return LLMRails(cfg, llm=llm)
+    async def compatible_ainvoke(input, config=None, **kwargs):
+        max_tokens = kwargs.pop("max_tokens", None)
+        if max_tokens is not None:
+            kwargs["max_output_tokens"] = max_tokens
+        return await llm.ainvoke(input, config=config, **kwargs)
+    def compatible_invoke(input, config=None, **kwargs):
+        max_tokens = kwargs.pop("max_tokens", None)
+        if max_tokens is not None:
+            kwargs["max_output_tokens"] = max_tokens
+        return llm.ainvoke(input, config=config, **kwargs)
+    compatible_llm = RunnableLambda(afunc=compatible_ainvoke, func=compatible_invoke)
+    return LLMRails(cfg, llm=compatible_llm)
 
 def validate(text):
     if len(text) > 2000:
