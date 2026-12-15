@@ -268,7 +268,7 @@ jobs:
         run: |
           set -euo pipefail
 
-          sleep 10
+          sleep 20
 
           if ! docker inspect \
             -f '{{.State.Running}}' \
