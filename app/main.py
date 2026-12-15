@@ -14,11 +14,19 @@ from app.services.guardrails import validate
 from app.services.facts import extract_facts
 from app.services.memory import seed_policies, upsert_fact, index
 from app.agents.workflow import build
-from contextlib import asynccontextmanager
 
 
-@asynccontextmanager
-async def lifespan(app: FastAPI):
+BASE = Path(__file__).parent
+app = FastAPI(title='Enterprise Multi-Agent Support')
+app.mount('/static', StaticFiles(directory=BASE/'static'), name='static')
+templates = Jinja2Templates(directory=BASE/'templates')
+workflow = None
+_checkpoint_context = None
+
+
+
+@app.on_event('startup')
+def startup():
     global workflow, _checkpoint_context
     if not settings.database_url: raise RuntimeError('DATABASE_URL is required')
     init()
@@ -29,27 +37,15 @@ async def lifespan(app: FastAPI):
     checkpointer = _checkpoint_context.__enter__()
     checkpointer.setup()
     workflow = build(checkpointer)
-    # Fail startup loudly if Pinecone/Gemini ingestion cannot initialize.
+    # Fail startup loudly if Pinecone/Bedrock ingestion cannot initialize.
     result = seed_policies(policies())
     event('system', 'knowledge_seeded', result)
-    try:
-        yield
-    finally:
-        if _checkpoint_context is not None:
-            _checkpoint_context.__exit__(None,None,None)
-            _checkpoint_context = None
-        workflow = None
-
-
-BASE = Path(__file__).parent
-app = FastAPI(title='SupportIQ', lifespan=lifespan)
-app.mount('/static', StaticFiles(directory=BASE/'static'), name='static')
-templates = Jinja2Templates(directory=BASE/'templates')
-workflow = None
-_checkpoint_context = None
 
 
 
+@app.on_event('shutdown')
+def shutdown():
+    if _checkpoint_context is not None: _checkpoint_context.__exit__(None,None,None)
 
 class ChatRequest(BaseModel):
     question: str = Field(min_length=1, max_length=2000)
