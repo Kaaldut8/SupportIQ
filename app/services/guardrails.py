@@ -28,12 +28,7 @@ def get_rails():
         if max_tokens is not None:
             kwargs["max_output_tokens"] = max_tokens
         return await llm.ainvoke(input, config=config, **kwargs)
-    def compatible_invoke(input, config=None, **kwargs):
-        max_tokens = kwargs.pop("max_tokens", None)
-        if max_tokens is not None:
-            kwargs["max_output_tokens"] = max_tokens
-        return llm.ainvoke(input, config=config, **kwargs)
-    compatible_llm = RunnableLambda(afunc=compatible_ainvoke, func=compatible_invoke)
+    compatible_llm = RunnableLambda(afunc=compatible_ainvoke)
     return LLMRails(cfg, llm=compatible_llm)
 
 def validate(text):
